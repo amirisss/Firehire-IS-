@@ -1,0 +1,29 @@
+name: Build APK and website
+on: {workflow_dispatch: {}, push: {branches: [main]}}
+permissions: {contents: read, pages: write, id-token: write}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - run: python tools/localize.py app/src/main/assets
+      - run: python tools/localize.py site
+      - uses: gradle/actions/setup-gradle@v3
+        with: {gradle-version: '8.5'}
+      - run: gradle assembleRelease --no-daemon
+      - run: cp app/build/outputs/apk/release/app-release.apk site/FireHire.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: FireHire-apk, path: site/FireHire.apk}
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.d.outputs.page_url }}'}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
